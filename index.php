@@ -589,11 +589,11 @@ if ($isAdmin) {
                         <input type="text" id="admin_cname" class="form-control bg-dark text-white mb-3"
                             placeholder="e.g. WebNerves Client" required>
 
-                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER PHONE (Optional)</label>
+                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER PHONE *</label>
                         <input type="text" id="admin_cphone" class="form-control bg-dark text-white mb-3"
                             placeholder="e.g. +91 9876543210">
 
-                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER EMAIL (Optional)</label>
+                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER EMAIL *</label>
                         <input type="email" id="admin_cemail" class="form-control bg-dark text-white mb-1"
                             placeholder="e.g. hello@webnerves.com">
                         <small class="text-secondary d-block mt-2">Super Admin keys bypass the approval process and are
