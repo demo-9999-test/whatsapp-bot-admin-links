@@ -455,7 +455,7 @@ if ($isAdmin) {
                                 <tbody>
                                     <?php
                                     try {
-                                        $logStmt = $db->query("SELECT a.*, l.license_key FROM activation_logs a LEFT JOIN licenses l ON a.license_id = l.id ORDER BY a.created_at DESC LIMIT 100");
+                                        $logStmt = $db->query("SELECT a.*, l.license_key FROM activation_logs a LEFT JOIN licenses l ON a.license_id = l.id ORDER BY a.activated_at DESC LIMIT 100");
                                         $logs = $logStmt->fetchAll();
                                         if (empty($logs)) {
                                             echo '<tr><td colspan="6" class="text-center text-secondary py-4">No activation or security events recorded yet.</td></tr>';
@@ -464,12 +464,12 @@ if ($isAdmin) {
                                                 $isSuspicious = (strtolower($lg['action'] ?? '') === 'reject');
                                                 $badge = $isSuspicious ? '<span class="badge bg-danger">SUSPICIOUS / REJECTED</span>' : '<span class="badge bg-success">' . htmlspecialchars(strtoupper($lg['action'] ?? 'OK')) . '</span>';
                                                 echo '<tr>';
-                                                echo '<td class="small text-secondary">' . htmlspecialchars($lg['created_at'] ?? '') . '</td>';
+                                                echo '<td class="small text-secondary">' . htmlspecialchars($lg['activated_at'] ?? '') . '</td>';
                                                 echo '<td><code>' . htmlspecialchars($lg['license_key'] ?? 'UNKNOWN / FORGED') . '</code></td>';
                                                 echo '<td class="small"><code>' . htmlspecialchars($lg['machine_id'] ?? '—') . '</code></td>';
                                                 echo '<td class="small text-info">' . htmlspecialchars($lg['ip_address'] ?? '—') . '</td>';
                                                 echo '<td>' . $badge . '</td>';
-                                                echo '<td class="small ' . ($isSuspicious ? 'text-warning fw-semibold' : 'text-secondary') . '">' . htmlspecialchars($lg['reason'] ?? '—') . '</td>';
+                                                echo '<td class="small ' . ($isSuspicious ? 'text-warning fw-semibold' : 'text-secondary') . '">' . htmlspecialchars($lg['message'] ?? '—') . '</td>';
                                                 echo '</tr>';
                                             }
                                         }
