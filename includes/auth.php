@@ -32,7 +32,12 @@ function getCurrentUser()
 function requireLogin()
 {
     if (!isLoggedIn()) {
-        header('Location: ' . SITE_URL . '/login.php');
+        $script = $_SERVER['SCRIPT_NAME'] ?? '';
+        if (strpos($script, 'superadmin') !== false) {
+            header('Location: ' . SITE_URL . '/superadmin_login.php');
+        } else {
+            header('Location: ' . SITE_URL . '/login.php');
+        }
         exit;
     }
 }
