@@ -297,7 +297,8 @@ if ($isAdmin) {
                     <div class="card-custom p-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h5 class="fw-bold mb-0">Activation Keys Registry</h5>
-                            <div class="d-flex gap-2">
+                            <div class="d-flex flex-wrap gap-2 align-items-center">
+                                <input type="text" id="licenseSearch" onkeyup="filterLicenses()" class="form-control form-control-sm" style="width: 240px;" placeholder="Search name, phone, key, reseller...">
                                 <button class="btn btn-success btn-sm" onclick="exportCSV('licensesTable', 'licenses_customers.csv')"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV</button>
                                 <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
                                     data-bs-target="#createKeyModal"><i class="bi bi-plus-lg me-1"></i> Generate Key</button>
@@ -312,6 +313,7 @@ if ($isAdmin) {
                                         <th>PHONE</th>
                                         <th>EMAIL</th>
                                         <th>PLAN & DETAILS</th>
+                                        <th>REQUESTED BY</th>
                                         <th>APPROVAL STATUS</th>
                                         <th>PLATFORM STATUS</th>
                                         <th>EXPIRY</th>
@@ -328,6 +330,7 @@ if ($isAdmin) {
                                             <td class="small"><?= htmlspecialchars($lic['customer_phone'] ?? '—') ?></td>
                                             <td class="small"><?= htmlspecialchars($lic['customer_email'] ?? '—') ?></td>
                                             <td class="small text-secondary"><?= htmlspecialchars($lic['notes'] ?? '—') ?></td>
+                                            <td><span class="badge bg-secondary"><?= htmlspecialchars(!empty($lic['generator_username']) ? $lic['generator_username'] : 'Super Admin') ?></span></td>
                                             <td><span
                                                     class="badge badge-<?= strtolower($lic['approval_status']) ?>"><?= strtoupper($lic['approval_status']) ?></span>
                                             </td>
@@ -932,6 +935,13 @@ if ($isAdmin) {
                     notes: notes
                 })
             }).then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+        }
+        function filterLicenses() {
+            const q = document.getElementById('licenseSearch').value.toLowerCase();
+            const rows = document.querySelectorAll('#licensesTable tbody tr');
+            rows.forEach(r => {
+                r.style.display = r.innerText.toLowerCase().includes(q) ? '' : 'none';
+            });
         }
         function adminCreateKey() {
             const cname = document.getElementById('admin_cname').value.trim();
