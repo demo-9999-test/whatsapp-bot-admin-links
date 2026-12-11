@@ -637,19 +637,62 @@ if ($isAdmin) {
                             class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
-                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER NAME *</label>
-                        <input type="text" id="admin_cname" class="form-control bg-dark text-white mb-3"
-                            placeholder="e.g. WebNerves Client" required>
-
-                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER PHONE *</label>
-                        <input type="text" id="admin_cphone" class="form-control bg-dark text-white mb-3"
-                            placeholder="e.g. +91 9876543210">
-
-                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER EMAIL *</label>
-                        <input type="email" id="admin_cemail" class="form-control bg-dark text-white mb-1"
-                            placeholder="e.g. hello@webnerves.com">
-                        <small class="text-secondary d-block mt-2">Super Admin keys bypass the approval process and are
-                            instantly activated for 1 Year.</small>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER NAME *</label>
+                                <input type="text" id="admin_cname" class="form-control bg-dark text-white mb-2" placeholder="e.g. WebNerves Client" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER PHONE *</label>
+                                <input type="text" id="admin_cphone" class="form-control bg-dark text-white mb-2" placeholder="e.g. +91 9876543210" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER EMAIL *</label>
+                                <input type="email" id="admin_cemail" class="form-control bg-dark text-white mb-2" placeholder="e.g. hello@webnerves.com" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small fw-semibold mb-0">BUSINESS / COMPANY (Optional)</label>
+                                <input type="text" id="admin_cbiz" class="form-control bg-dark text-white mb-2" placeholder="e.g. Konark Digital">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small fw-semibold mb-0">CITY / STATE *</label>
+                                <input type="text" id="admin_ccity" class="form-control bg-dark text-white mb-2" placeholder="e.g. Jaipur, Rajasthan" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small fw-semibold mb-0">PLAN DURATION *</label>
+                                <select id="admin_cduration" class="form-select bg-dark text-white mb-2">
+                                    <option value="1">1 Month</option>
+                                    <option value="3">3 Months</option>
+                                    <option value="6">6 Months</option>
+                                    <option value="12" selected>12 Months (1 Year)</option>
+                                    <option value="24">24 Months (2 Years)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label text-secondary small fw-semibold mb-0">API TYPE *</label>
+                                <select id="admin_capi" class="form-select bg-dark text-white mb-2">
+                                    <option value="Unofficial (Web)">Unofficial (Web)</option>
+                                    <option value="Official Meta API">Official Meta API</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label text-secondary small fw-semibold mb-0">AUTO REPLY *</label>
+                                <select id="admin_cauto" class="form-select bg-dark text-white mb-2">
+                                    <option value="Yes">Yes</option>
+                                    <option value="No">No</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label text-secondary small fw-semibold mb-0">PURPOSE *</label>
+                                <select id="admin_cpurpose" class="form-select bg-dark text-white mb-2">
+                                    <option value="Marketing">Marketing</option>
+                                    <option value="Customer Support">Customer Support</option>
+                                    <option value="Lead Generation">Lead Generation</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                        </div>
+                        <small class="text-secondary d-block mt-2">Super Admin keys bypass the approval process and are instantly activated.</small>
                     </div>
                     <div class="modal-footer border-secondary">
                         <button type="button" onclick="adminCreateKey()" class="btn btn-primary">Generate</button>
@@ -891,9 +934,34 @@ if ($isAdmin) {
             }).then(res => res.json()).then(data => { alert(data.message); location.reload(); });
         }
         function adminCreateKey() {
-            const cname = document.getElementById('admin_cname').value;
-            fetch('api/generate_key.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customer_name: cname }) })
-                .then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+            const cname = document.getElementById('admin_cname').value.trim();
+            const cphone = document.getElementById('admin_cphone').value.trim();
+            const cemail = document.getElementById('admin_cemail').value.trim();
+            const cbiz = document.getElementById('admin_cbiz').value.trim();
+            const ccity = document.getElementById('admin_ccity').value.trim();
+            const cduration = document.getElementById('admin_cduration').value;
+            const capi = document.getElementById('admin_capi').value;
+            const cauto = document.getElementById('admin_cauto').value;
+            const cpurpose = document.getElementById('admin_cpurpose').value;
+            if (!cname || !cphone || !cemail || !ccity) {
+                alert('Please fill all required (*) fields.');
+                return;
+            }
+            fetch('api/generate_key.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customer_name: cname,
+                    customer_phone: cphone,
+                    customer_email: cemail,
+                    business_name: cbiz,
+                    city_state: ccity,
+                    plan_months: parseInt(cduration, 10),
+                    api_type: capi,
+                    auto_reply: cauto,
+                    purpose: cpurpose
+                })
+            }).then(res => res.json()).then(data => { alert(data.message); location.reload(); });
         }
     </script>
 </body>
