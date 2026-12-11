@@ -1,0 +1,792 @@
+<?php
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/db.php';
+requireLogin();
+
+$currentUser = getCurrentUser();
+$isAdmin = (strtolower($currentUser['role']) === 'admin');
+$db = getDB();
+
+$msg = '';
+$msgType = 'success';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['save_webhook'])) {
+        requireAdmin();
+        $webhook = trim($_POST['google_sheets_webhook_url'] ?? '');
+        $db->prepare("DELETE FROM system_settings WHERE setting_key = 'google_sheets_webhook_url'")->execute();
+        if (!empty($webhook)) {
+            $stmt = $db->prepare("INSERT INTO system_settings (setting_key, setting_value) VALUES ('google_sheets_webhook_url', ?)");
+            $stmt->execute([$webhook]);
+        }
+        $msg = "Google Sheets Webhook URL saved successfully!";
+        echo "<script>window.location.hash = 'settingsTab';</script>";
+    } elseif (isset($_POST['delete_generator'])) {
+        requireAdmin();
+        $id = $_POST['generator_id'] ?? 0;
+        $stmt = $db->prepare("DELETE FROM accounts WHERE id = ? AND role = 'generator'");
+        $stmt->execute([$id]);
+        $msg = "Generator account deleted.";
+    } elseif (isset($_POST['create_generator'])) {
+        requireAdmin();
+        $gen_user = trim($_POST['username'] ?? '');
+        $gen_pass = trim($_POST['password'] ?? '');
+        $gen_name = trim($_POST['full_name'] ?? '');
+        $gen_email = trim($_POST['email'] ?? '');
+        $gen_expiry = trim($_POST['expiry_date'] ?? '');
+
+        if (!empty($gen_user) && !empty($gen_pass)) {
+            $hash = hash('sha256', $gen_pass);
+            $expirySql = !empty($gen_expiry) ? $gen_expiry . ' 23:59:59' : null;
+            try {
+                $stmt = $db->prepare("INSERT INTO accounts (username, password_hash, role, full_name, email, expiry_date) VALUES (?, ?, 'generator', ?, ?, ?)");
+                $stmt->execute([$gen_user, $hash, $gen_name, $gen_email, $expirySql]);
+                $msg = "New Credentials Generator account created: $gen_user";
+            } catch (Exception $e) {
+                $msg = "Error creating account: " . $e->getMessage();
+                $msgType = "danger";
+            }
+        }
+    }
+}
+
+if ($isAdmin) {
+    $pending_count = $db->query("SELECT COUNT(*) FROM licenses WHERE approval_status = 'pending'")->fetchColumn();
+    $active_count = $db->query("SELECT COUNT(*) FROM licenses WHERE status = 'active'")->fetchColumn();
+    $total_keys = $db->query("SELECT COUNT(*) FROM licenses")->fetchColumn();
+    $numbers_count = $db->query("SELECT COUNT(*) FROM extracted_numbers")->fetchColumn();
+    $pending_keys = $db->query("SELECT l.*, a.username as generator_username FROM licenses l LEFT JOIN accounts a ON l.generated_by_id = a.id WHERE l.approval_status = 'pending' ORDER BY l.id DESC")->fetchAll();
+    $all_licenses = $db->query("SELECT l.*, a.username as generator_username FROM licenses l LEFT JOIN accounts a ON l.generated_by_id = a.id ORDER BY l.id DESC")->fetchAll();
+    $extracted_nums = $db->query("SELECT * FROM extracted_numbers ORDER BY id DESC LIMIT 100")->fetchAll();
+    $generators = $db->query("SELECT * FROM accounts WHERE role = 'generator' ORDER BY id DESC")->fetchAll();
+    $webhook_url = $db->query("SELECT setting_value FROM system_settings WHERE setting_key = 'google_sheets_webhook_url'")->fetchColumn() ?: '';
+} else {
+    $my_id = $currentUser['id'];
+    $my_keys = $db->prepare("SELECT * FROM licenses WHERE generated_by_id = ? ORDER BY id DESC");
+    $my_keys->execute([$my_id]);
+    $my_licenses = $my_keys->fetchAll();
+    $my_pending = count(array_filter($my_licenses, fn($l) => $l['approval_status'] === 'pending'));
+    $my_approved = count(array_filter($my_licenses, fn($l) => $l['approval_status'] === 'approved' || $l['status'] === 'active'));
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= $isAdmin ? 'Super Admin Portal' : 'Reseller Admin Portal' ?> â€” WhatBotPlus</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .navbar-dark-custom {
+            <?php if ($isAdmin): ?>
+                background: linear-gradient(90deg, #b45309 0%, #d97706 100%);
+                border-bottom: 2px solid #fcd34d;
+            <?php else: ?>
+                background: #1e293b;
+                border-bottom: 1px solid #334155;
+            <?php endif; ?>
+        }
+
+        .card-custom {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+        }
+
+        .table-custom {
+            color: #f8fafc;
+        }
+
+        .table-custom th {
+            background: #0f172a;
+            color: #94a3b8;
+            border-color: #334155;
+        }
+
+        .table-custom td {
+            border-color: #334155;
+            vertical-align: middle;
+        }
+
+        .badge-pending {
+            background: #d97706;
+            color: #fff;
+        }
+
+        .badge-approved {
+            background: #059669;
+            color: #fff;
+        }
+
+        .badge-active {
+            background: #2563eb;
+            color: #fff;
+        }
+
+        .badge-expired {
+            background: #dc2626;
+            color: #fff;
+        }
+
+        .badge-rejected {
+            background: #4b5563;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-dark-custom px-4 py-3">
+        <div class="container-fluid">
+            <span class="navbar-brand fw-bold text-light">
+                <i class="bi bi-shield-lock-fill me-2"></i>WhatBotPlus
+            </span>
+            <div class="d-flex align-items-center gap-3">
+                <?php if ($isAdmin): ?>
+                    <span class="badge bg-warning text-dark px-3 py-2 fw-bold shadow-sm">Role: SUPER ADMIN</span>
+                <?php else: ?>
+                    <span class="badge bg-primary px-3 py-2">Role: ADMIN (RESELLER)</span>
+                <?php endif; ?>
+                <span class="text-light small">Welcome,
+                    <strong><?= htmlspecialchars($currentUser['full_name']) ?></strong></span>
+                <a href="logout.php" class="btn btn-danger btn-sm fw-bold"><i class="bi bi-box-arrow-right me-1"></i>
+                    Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-4 py-4">
+        <?php if ($msg): ?>
+            <div class="alert alert-<?= $msgType ?> alert-dismissible fade show" role="alert">
+                <?= htmlspecialchars($msg) ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($isAdmin): ?>
+            <!-- ADMIN DASHBOARD -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-3">
+                    <div class="card-custom p-3">
+                        <div class="text-secondary small fw-semibold">PENDING APPROVALS</div>
+                        <div class="h2 fw-bold text-warning mt-2 mb-0"><?= $pending_count ?></div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card-custom p-3">
+                        <div class="text-secondary small fw-semibold">ACTIVE LICENSES (1-YR)</div>
+                        <div class="h2 fw-bold text-success mt-2 mb-0"><?= $active_count ?></div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card-custom p-3">
+                        <div class="text-secondary small fw-semibold">TOTAL KEYS GENERATED</div>
+                        <div class="h2 fw-bold text-primary mt-2 mb-0"><?= $total_keys ?></div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card-custom p-3">
+                        <div class="text-secondary small fw-semibold">EXTRACTED NUMBERS HUB</div>
+                        <div class="h2 fw-bold text-info mt-2 mb-0"><?= $numbers_count ?></div>
+                    </div>
+                </div>
+            </div>
+
+            <?php if ($pending_count > 0): ?>
+                <div class="card-custom p-4 mb-4 border-warning">
+                    <h5 class="fw-bold text-warning mb-3"><i class="bi bi-exclamation-diamond me-2"></i>Pending Key Approval
+                        Requests</h5>
+                    <div class="table-responsive">
+                        <table class="table table-custom table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>KEY</th>
+                                    <th>CUSTOMER</th>
+                                    <th>GENERATED BY</th>
+                                    <th>CREATED AT</th>
+                                    <th>ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($pending_keys as $pkey): ?>
+                                    <tr>
+                                        <td class="font-monospace text-primary fw-bold">
+                                            <?= htmlspecialchars($pkey['license_key']) ?>
+                                        </td>
+                                        <td><strong><?= htmlspecialchars($pkey['customer_name']) ?></strong><br><small
+                                                class="text-secondary"><?= htmlspecialchars($pkey['customer_phone']) ?></small></td>
+                                        <td><span
+                                                class="badge bg-secondary"><?= htmlspecialchars($pkey['generator_username'] ?? 'Admin') ?></span>
+                                        </td>
+                                        <td><?= htmlspecialchars($pkey['created_at']) ?></td>
+                                        <td>
+                                            <button onclick="approveKey(<?= $pkey['id'] ?>)" class="btn btn-success btn-sm me-1"><i
+                                                    class="bi bi-check-circle me-1"></i> Approve</button>
+                                            <button onclick="rejectKey(<?= $pkey['id'] ?>)" class="btn btn-outline-danger btn-sm"><i
+                                                    class="bi bi-x-circle me-1"></i> Reject</button>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <ul class="nav nav-tabs border-secondary mb-4" id="adminTabs">
+                <li class="nav-item"><button class="nav-link active bg-transparent text-white border-secondary"
+                        data-bs-toggle="tab" data-bs-target="#licensesTab"><i class="bi bi-key-fill me-1"></i> All
+                        Licenses</button></li>
+                <li class="nav-item"><button class="nav-link bg-transparent text-white border-secondary"
+                        data-bs-toggle="tab" data-bs-target="#extractedTab"><i class="bi bi-telephone-fill me-1"></i>
+                        Extracted Numbers</button></li>
+                <li class="nav-item"><button class="nav-link bg-transparent text-white border-secondary"
+                        data-bs-toggle="tab" data-bs-target="#generatorsTab"><i class="bi bi-people-fill me-1"></i> Manage
+                        Resellers</button></li>
+                <li class="nav-item"><button class="nav-link bg-transparent text-white border-secondary"
+                        data-bs-toggle="tab" data-bs-target="#settingsTab"><i class="bi bi-gear-fill me-1"></i>
+                        Settings</button></li>
+                <li class="nav-item"><button class="nav-link bg-transparent text-white border-secondary"
+                        data-bs-toggle="tab" data-bs-target="#logsTab"><i class="bi bi-shield-exclamation me-1 text-warning"></i>
+                        Security Logs</button></li>
+            </ul>
+
+            <div class="tab-content" id="adminTabContent">
+                <div class="tab-pane fade show active" id="licensesTab">
+                    <div class="card-custom p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold mb-0">Activation Keys Registry</h5>
+                            <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
+                                data-bs-target="#createKeyModal"><i class="bi bi-plus-lg me-1"></i> Generate Key</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-custom table-hover align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>LICENSE KEY</th>
+                                        <th>CUSTOMER</th>
+                                        <th>APPROVAL STATUS</th>
+                                        <th>PLATFORM STATUS</th>
+                                        <th>EXPIRY</th>
+                                        <th>ACTION</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($all_licenses as $lic): ?>
+                                        <tr>
+                                            <td class="font-monospace text-info fw-bold">
+                                                <?= htmlspecialchars($lic['license_key']) ?>
+                                            </td>
+                                            <td><strong><?= htmlspecialchars($lic['customer_name']) ?></strong></td>
+                                            <td><span
+                                                    class="badge badge-<?= strtolower($lic['approval_status']) ?>"><?= strtoupper($lic['approval_status']) ?></span>
+                                            </td>
+                                            <td><span
+                                                    class="badge badge-<?= strtolower($lic['status']) ?>"><?= strtoupper($lic['status']) ?></span>
+                                            </td>
+                                            <td><?= $lic['expiry_date'] ? date('d M Y', strtotime($lic['expiry_date'])) : '—' ?>
+                                            </td>
+                                            <td>
+                                                <?php if ($lic['status'] === 'active' || $lic['status'] === 'approved'): ?>
+                                                    <button onclick="deactivateKey(<?= $lic['id'] ?>)"
+                                                        class="btn btn-outline-warning btn-sm mb-1"><i
+                                                            class="bi bi-slash-circle"></i> Revoke</button>
+                                                <?php endif; ?>
+                                                <form method="POST" action="api/delete_license.php" style="display:inline;"
+                                                    onsubmit="return confirm('Critically delete this user software license?');">
+                                                    <input type="hidden" name="license_id" value="<?= $lic['id'] ?>">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm mb-1"><i
+                                                            class="bi bi-trash"></i> Delete User</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="extractedTab">
+                    <div class="card-custom p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold mb-1"><i class="bi bi-database-down me-2 text-info"></i>Extracted Numbers Hub
+                            </h5>
+                            <button onclick="exportCSV()" class="btn btn-outline-success btn-sm"><i
+                                    class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-custom table-hover align-middle" id="numbersTable">
+                                <thead>
+                                    <tr>
+                                        <th>PHONE</th>
+                                        <th>NAME</th>
+                                        <th>GROUP NAME</th>
+                                        <th>MACHINE ID</th>
+                                        <th>EXTRACTED BY</th>
+                                        <th>DATE & TIME</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($extracted_nums as $num): ?>
+                                        <tr>
+                                            <td class="fw-bold text-success font-monospace">
+                                                <?= htmlspecialchars($num['phone_number']) ?>
+                                            </td>
+                                            <td><?= htmlspecialchars($num['contact_name'] ?: '—') ?></td>
+                                            <td><span class="badge bg-primary"><?= htmlspecialchars($num['group_name'] ?: 'WhatsApp Group') ?></span></td>
+                                            <td class="small font-monospace text-warning"><?= htmlspecialchars($num['machine_id'] ?? '—') ?></td>
+                                            <td><span
+                                                    class="badge bg-dark border border-secondary"><?= htmlspecialchars($num['user_name']) ?></span>
+                                            </td>
+                                            <td class="small text-secondary"><?= htmlspecialchars($num['extracted_at']) ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="generatorsTab">
+                    <div class="card-custom p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold mb-0">Reseller Accounts</h5>
+                            <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
+                                data-bs-target="#createGenModal"><i class="bi bi-person-plus-fill me-1"></i> Add
+                                Account</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-custom align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>USERNAME</th>
+                                        <th>FULL NAME</th>
+                                        <th>STATUS</th>
+                                        <th>EXPIRES AT</th>
+                                        <th>ACTION</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($generators as $gen): ?>
+                                        <tr>
+                                            <td class="fw-bold text-primary"><?= htmlspecialchars($gen['username']) ?></td>
+                                            <td><?= htmlspecialchars($gen['full_name']) ?></td>
+                                            <td>
+                                                <?php if ($gen['expiry_date'] && strtotime($gen['expiry_date']) < time()): ?>
+                                                    <span class="badge bg-danger">EXPIRED</span>
+                                                <?php else: ?>
+                                                    <span class="badge bg-success">ACTIVE</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= $gen['expiry_date'] ? date('d M Y', strtotime($gen['expiry_date'])) : 'Never' ?>
+                                            </td>
+                                            <td>
+                                                <form method="POST" action="api/delete_account.php" style="display:inline;"
+                                                    onsubmit="return confirm('Are you sure you want to delete this reseller?');">
+                                                    <input type="hidden" name="account_id" value="<?= $gen['id'] ?>">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm"><i
+                                                            class="bi bi-trash"></i> Delete</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="logsTab">
+                    <div class="card-custom p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold mb-0"><i class="bi bi-shield-exclamation me-2 text-warning"></i>Security & Activation Logs (Suspicious Activity Monitor)</h5>
+                            <span class="badge bg-secondary">Latest 100 Events</span>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-dark table-hover align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>DATE & TIME</th>
+                                        <th>LICENSE KEY</th>
+                                        <th>MACHINE ID</th>
+                                        <th>IP ADDRESS</th>
+                                        <th>ACTION</th>
+                                        <th>DETAILS / REASON</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php
+                                    try {
+                                        $logStmt = $db->query("SELECT a.*, l.license_key FROM activation_logs a LEFT JOIN licenses l ON a.license_id = l.id ORDER BY a.created_at DESC LIMIT 100");
+                                        $logs = $logStmt->fetchAll();
+                                        if (empty($logs)) {
+                                            echo '<tr><td colspan="6" class="text-center text-secondary py-4">No activation or security events recorded yet.</td></tr>';
+                                        } else {
+                                            foreach ($logs as $lg) {
+                                                $isSuspicious = (strtolower($lg['action'] ?? '') === 'reject');
+                                                $badge = $isSuspicious ? '<span class="badge bg-danger">SUSPICIOUS / REJECTED</span>' : '<span class="badge bg-success">' . htmlspecialchars(strtoupper($lg['action'] ?? 'OK')) . '</span>';
+                                                echo '<tr>';
+                                                echo '<td class="small text-secondary">' . htmlspecialchars($lg['created_at'] ?? '') . '</td>';
+                                                echo '<td><code>' . htmlspecialchars($lg['license_key'] ?? 'UNKNOWN / FORGED') . '</code></td>';
+                                                echo '<td class="small"><code>' . htmlspecialchars($lg['machine_id'] ?? '—') . '</code></td>';
+                                                echo '<td class="small text-info">' . htmlspecialchars($lg['ip_address'] ?? '—') . '</td>';
+                                                echo '<td>' . $badge . '</td>';
+                                                echo '<td class="small ' . ($isSuspicious ? 'text-warning fw-semibold' : 'text-secondary') . '">' . htmlspecialchars($lg['reason'] ?? '—') . '</td>';
+                                                echo '</tr>';
+                                            }
+                                        }
+                                    } catch (Exception $e) {
+                                        echo '<tr><td colspan="6" class="text-danger">Could not load logs: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
+                                    }
+                                    ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="settingsTab">
+                    <div class="card-custom p-4">
+                        <h5 class="fw-bold mb-3"><i class="bi bi-google me-2 text-danger"></i>Google Sheets Integration</h5>
+                        <form method="POST">
+                            <div class="mb-3">
+                                <label class="form-label text-secondary small fw-semibold mb-0">WEBHOOK URL</label>
+                                <input type="url" name="google_sheets_webhook_url"
+                                    class="form-control bg-dark text-white border-secondary mb-1"
+                                    placeholder="e.g. https://script.google.com/macros/s/AKfycby.../exec"
+                                    value="<?= htmlspecialchars($webhook_url) ?>">
+                                <small class="text-secondary d-block mb-3">Paste your Google Apps Script Webhook URL here.
+                                    This will automatically sync extracted numbers directly to your Google Sheet.</small>
+                            </div>
+                            <button type="submit" name="save_webhook" class="btn btn-primary"><i
+                                    class="bi bi-save me-1"></i> Save Settings</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+        <?php else: ?>
+            <!-- CREDENTIALS GENERATOR DASHBOARD -->
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="card-custom p-4">
+                        <h5 class="fw-bold mb-3 text-primary"><i class="bi bi-key-fill me-2"></i>Generate Activation Key
+                        </h5>
+                        <form id="genKeyForm">
+                            <div class="mb-3">
+                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER NAME *</label>
+                                <input type="text" id="cust_name" class="form-control bg-dark text-white"
+                                    placeholder="e.g. Acme Corp (Used for tracking)" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER PHONE
+                                    (Optional)</label>
+                                <input type="text" id="cust_phone" class="form-control bg-dark text-white"
+                                    placeholder="e.g. +1234567890">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER EMAIL
+                                    (Optional)</label>
+                                <input type="email" id="cust_email" class="form-control bg-dark text-white"
+                                    placeholder="e.g. contact@acme.com">
+                            </div>
+                            <small class="text-secondary d-block mb-3">Upon submission, this request will be sent to the
+                                Super Admin for 1-Year license approval.</small>
+                            <button type="button" onclick="submitKeyGeneration()" class="btn btn-primary w-100"><i
+                                    class="bi bi-send me-1"></i> Submit to Admin</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <div class="card-custom p-4">
+                        <h5 class="fw-bold mb-3"><i class="bi bi-card-list me-2"></i>My Generated Keys History</h5>
+                        <table class="table table-custom align-middle">
+                            <thead>
+                                <tr>
+                                    <th>ACTIVATION KEY</th>
+                                    <th>CUSTOMER</th>
+                                    <th>APPROVAL STATUS</th>
+                                    <th>VALIDITY</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($my_licenses as $mkey): ?>
+                                    <tr>
+                                        <td class="font-monospace text-info fw-bold">
+                                            <?= htmlspecialchars($mkey['license_key']) ?>
+                                        </td>
+                                        <td><strong><?= htmlspecialchars($mkey['customer_name']) ?></strong></td>
+                                        <td><span
+                                                class="badge badge-<?= strtolower($mkey['approval_status']) ?>"><?= strtoupper($mkey['approval_status']) ?></span>
+                                        </td>
+                                        <td class="small">
+                                            <?= $mkey['expiry_date'] ? date('d M Y', strtotime($mkey['expiry_date'])) : 'Pending' ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($isAdmin): ?>
+        <div class="modal fade" id="createKeyModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content bg-dark text-white border-secondary">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title">Admin Key Generation</h5><button type="button"
+                            class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER NAME *</label>
+                        <input type="text" id="admin_cname" class="form-control bg-dark text-white mb-3"
+                            placeholder="e.g. WebNerves Client" required>
+
+                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER PHONE (Optional)</label>
+                        <input type="text" id="admin_cphone" class="form-control bg-dark text-white mb-3"
+                            placeholder="e.g. +91 9876543210">
+
+                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER EMAIL (Optional)</label>
+                        <input type="email" id="admin_cemail" class="form-control bg-dark text-white mb-1"
+                            placeholder="e.g. hello@webnerves.com">
+                        <small class="text-secondary d-block mt-2">Super Admin keys bypass the approval process and are
+                            instantly activated for 1 Year.</small>
+                    </div>
+                    <div class="modal-footer border-secondary">
+                        <button type="button" onclick="adminCreateKey()" class="btn btn-primary">Generate</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="createGenModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content bg-dark text-white border-secondary">
+                    <form method="POST">
+                        <div class="modal-header border-secondary">
+                            <h5 class="modal-title">New Reseller</h5><button type="button" class="btn-close btn-close-white"
+                                data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <label class="form-label text-secondary small fw-semibold mb-0">LOGIN USERNAME *</label>
+                            <input type="text" name="username" class="form-control bg-dark text-white mb-3"
+                                placeholder="e.g. seller_john (Used for Reseller Login)" required>
+
+                            <label class="form-label text-secondary small fw-semibold mb-0">LOGIN PASSWORD *</label>
+                            <div class="input-group mb-3">
+                                <input type="password" id="addResPassword" name="password"
+                                    class="form-control bg-dark text-white border-secondary"
+                                    placeholder="Assign a secure password for this seller" required>
+                                <button class="btn btn-outline-secondary border-secondary bg-dark text-secondary"
+                                    type="button" onclick="togglePassword('addResPassword', 'addResEye')">
+                                    <i id="addResEye" class="bi bi-eye"></i>
+                                </button>
+                            </div>
+
+                            <label class="form-label text-secondary small fw-semibold mb-0">FULL BUSINESS / SELLER
+                                NAME</label>
+                            <input type="text" name="full_name" class="form-control bg-dark text-white mb-3"
+                                placeholder="e.g. John Doe Enterprises">
+
+                            <label class="form-label text-secondary small fw-semibold mb-0">ACCOUNT EXPIRATION</label>
+                            <div class="row g-2 mb-2">
+                                <div class="col-4" id="expiry_amount_col">
+                                    <input type="number" id="expiry_amount"
+                                        class="form-control bg-dark text-white border-secondary" placeholder="e.g. 1"
+                                        min="1" oninput="calculateExpiry()">
+                                </div>
+                                <div class="col-8" id="expiry_unit_col">
+                                    <select id="expiry_unit" class="form-select bg-dark text-white border-secondary"
+                                        onchange="calculateExpiry()">
+                                        <option value="none">No Expiry</option>
+                                        <option value="days">Days</option>
+                                        <option value="weeks">Weeks</option>
+                                        <option value="months" selected>Months</option>
+                                        <option value="years">Years</option>
+                                        <option value="custom">Custom Calendar Date...</option>
+                                    </select>
+                                </div>
+                                <div class="col-12" id="expiry_custom_col" style="display: none;">
+                                    <input type="date" id="expiry_date_visible"
+                                        class="form-control bg-dark text-white border-secondary"
+                                        onchange="syncCustomDate()">
+                                </div>
+                            </div>
+                            <input type="hidden" name="expiry_date" id="expiry_date_hidden">
+                            <small class="text-secondary d-block mb-3">Calculated Expiry: <strong
+                                    id="calculated_date_display" class="text-info">Never / Unlimited</strong>. The portal
+                                access will lock out permanently on this exact date.</small>
+                        </div>
+                        <div class="modal-footer border-secondary">
+                            <button type="submit" name="create_generator" class="btn btn-primary">Create</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            var hash = location.hash.replace(/^#/, '');
+            if (hash) {
+                var tabBtn = document.querySelector('button[data-bs-target="#' + hash + '"]');
+                if (tabBtn) {
+                    var bootstrapTab = new bootstrap.Tab(tabBtn);
+                    bootstrapTab.show();
+                }
+            }
+            var tabs = document.querySelectorAll('button[data-bs-toggle="tab"]');
+            tabs.forEach(function (btn) {
+                btn.addEventListener('shown.bs.tab', function (e) {
+                    window.location.hash = e.target.getAttribute("data-bs-target").replace('#', '');
+                });
+            });
+        });
+
+        function togglePassword(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.replace('bi-eye', 'bi-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.replace('bi-eye-slash', 'bi-eye');
+            }
+        }
+
+        function calculateExpiry() {
+            const amountCol = document.getElementById('expiry_amount_col');
+            const unitCol = document.getElementById('expiry_unit_col');
+            const customCol = document.getElementById('expiry_custom_col');
+            const unit = document.getElementById('expiry_unit').value;
+            const amount = parseInt(document.getElementById('expiry_amount').value) || 0;
+            const hiddenInput = document.getElementById('expiry_date_hidden');
+            const display = document.getElementById('calculated_date_display');
+
+            if (unit === 'custom') {
+                amountCol.style.display = 'none';
+                unitCol.classList.remove('col-8');
+                unitCol.classList.add('col-12');
+                customCol.style.display = 'block';
+                syncCustomDate();
+                return;
+            }
+
+            amountCol.style.display = 'block';
+            unitCol.classList.remove('col-12');
+            unitCol.classList.add('col-8');
+            customCol.style.display = 'none';
+
+            if (unit === 'none' || amount <= 0) {
+                hiddenInput.value = '';
+                display.innerText = 'Never / Unlimited';
+                if (unit === 'none') {
+                    amountCol.style.display = 'none';
+                    unitCol.classList.replace('col-8', 'col-12');
+                }
+                return;
+            }
+
+            const date = new Date();
+            if (unit === 'days') date.setDate(date.getDate() + amount);
+            if (unit === 'weeks') date.setDate(date.getDate() + (amount * 7));
+            if (unit === 'months') date.setMonth(date.getMonth() + amount);
+            if (unit === 'years') date.setFullYear(date.getFullYear() + amount);
+
+            const offset = date.getTimezoneOffset()
+            const yourDate = new Date(date.getTime() - (offset * 60 * 1000))
+            const finalStr = yourDate.toISOString().split('T')[0];
+            hiddenInput.value = finalStr;
+            display.innerText = date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        function syncCustomDate() {
+            const customVal = document.getElementById('expiry_date_visible').value;
+            const hiddenInput = document.getElementById('expiry_date_hidden');
+            const display = document.getElementById('calculated_date_display');
+
+            hiddenInput.value = customVal;
+            if (customVal) {
+                const parts = customVal.split('-');
+                const d = new Date(parts[0], parts[1] - 1, parts[2]);
+                display.innerText = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+            } else {
+                display.innerText = 'Never / Unlimited';
+            }
+        }
+
+        function exportCSV() {
+            const table = document.getElementById("numbersTable");
+            if (!table) return;
+            let csvContent = "\uFEFF";
+            const rows = table.querySelectorAll("tr");
+            rows.forEach(function (row, rowIndex) {
+                let rowData = [];
+                const cols = row.querySelectorAll("td, th");
+                cols.forEach(function (col, colIndex) {
+                    const val = col.innerText.trim().replace(/"/g, '""');
+                    if (rowIndex > 0 && colIndex === 0 && /^\+?\d+$/.test(val)) {
+                        rowData.push('="' + val + '"');
+                    } else {
+                        rowData.push('"' + val + '"');
+                    }
+                });
+                csvContent += rowData.join(",") + "\r\n";
+            });
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "extracted_numbers.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // initialize on DOM ready
+        document.addEventListener('DOMContentLoaded', () => { calculateExpiry(); });
+
+        function approveKey(id) {
+            if (!confirm('Approve key for 1-Year duration starting today?')) return;
+            fetch('api/approve_key.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ license_id: id, action: 'approve' }) })
+                .then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+        }
+        function rejectKey(id) {
+            fetch('api/approve_key.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ license_id: id, action: 'reject' }) })
+                .then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+        }
+        function deactivateKey(id) {
+            fetch('api/deactivate_key.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ license_id: id }) })
+                .then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+        }
+        function submitKeyGeneration() {
+            const cname = document.getElementById('cust_name').value;
+            fetch('api/generate_key.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customer_name: cname }) })
+                .then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+        }
+        function adminCreateKey() {
+            const cname = document.getElementById('admin_cname').value;
+            fetch('api/generate_key.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customer_name: cname }) })
+                .then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+        }
+    </script>
+</body>
+
+</html>
