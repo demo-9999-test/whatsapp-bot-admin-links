@@ -856,9 +856,32 @@ if ($isAdmin) {
                 .then(res => res.json()).then(data => { alert(data.message); location.reload(); });
         }
         function submitKeyGeneration() {
-            const cname = document.getElementById('cust_name').value;
-            fetch('api/generate_key.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customer_name: cname }) })
-                .then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+            const cname = document.getElementById('cust_name').value.trim();
+            const cphone = document.getElementById('cust_phone').value.trim();
+            const cemail = document.getElementById('cust_email').value.trim();
+            const cbus = (document.getElementById('cust_business')?.value || '').trim() || 'Personal';
+            const ccity = document.getElementById('cust_city').value.trim();
+            const cplan = document.getElementById('cust_plan').value;
+            const capi = document.getElementById('cust_api_mode').value;
+            const careply = document.getElementById('cust_autoreply').value;
+            const cpurp = document.getElementById('cust_purpose').value;
+
+            if (!cname || !cphone || !cemail || !ccity) {
+                alert('Please fill all mandatory (*) fields: Name, Phone, Email, and City.');
+                return;
+            }
+
+            const notes = `Business: ${cbus} | City: ${ccity} | Plan: ${cplan} | API: ${capi} | AutoReply: ${careply} | Purpose: ${cpurp}`;
+            fetch('api/generate_key.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    customer_name: cname,
+                    customer_phone: cphone,
+                    customer_email: cemail,
+                    notes: notes
+                })
+            }).then(res => res.json()).then(data => { alert(data.message); location.reload(); });
         }
         function adminCreateKey() {
             const cname = document.getElementById('admin_cname').value;
