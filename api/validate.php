@@ -50,16 +50,39 @@ $expiry = !empty($lic['expiry_date']) ? new DateTime($lic['expiry_date']) : null
 
 if ($expiry && $expiry < $now) {
     $db->prepare("UPDATE licenses SET status='expired' WHERE id=?")->execute([$lic['id']]);
-    echo json_encode(['valid' => false, 'message' => 'License expired after 1 year.']);
+    echo json_encode(['valid' => false, 'success' => false, 'message' => 'License expired after 1 year.']);
+    exit;
+}
+
+// Machine ID verification
+if (!empty($lic['machine_id']) && !empty($machineId) && $lic['machine_id'] !== $machineId) {
+    echo json_encode(['valid' => false, 'success' => false, 'message' => 'License is bound to a different Machine ID.']);
     exit;
 }
 
 $daysLeft = $expiry ? max(0, $now->diff($expiry)->days) : 365;
+$allowAiReply = isset($lic['allow_ai_reply']) ? (int)$lic['allow_ai_reply'] : 1;
+$allowGmap    = isset($lic['allow_gmap']) ? (int)$lic['allow_gmap'] : 1;
+
+$aiApiKey = '';
+if ($allowAiReply === 1) {
+    try {
+        $stmtKey = $db->prepare("SELECT setting_value FROM settings WHERE setting_key='ai_api_key' LIMIT 1");
+        $stmtKey->execute();
+        $aiApiKey = (string)($stmtKey->fetchColumn() ?: '');
+    } catch (Exception $e) {
+        $aiApiKey = '';
+    }
+}
 
 echo json_encode([
-    'valid'         => true,
-    'status'        => 'Registered Status (Active)',
-    'customer_name' => $lic['customer_name'],
-    'expiry_date'   => $lic['expiry_date'],
-    'days_left'     => $daysLeft
+    'valid'          => true,
+    'success'        => true,
+    'status'         => 'Registered Status (Active)',
+    'customer_name'  => $lic['customer_name'],
+    'expiry_date'    => $lic['expiry_date'],
+    'days_left'      => $daysLeft,
+    'allow_ai_reply' => $allowAiReply === 1,
+    'allow_gmap'     => $allowGmap === 1,
+    'ai_api_key'     => $aiApiKey
 ]);
