@@ -323,7 +323,7 @@ if ($isAdmin) {
                                 <tbody>
                                     <?php foreach ($all_licenses as $lic): ?>
                                         <tr>
-                                            <td class="font-monospace text-info fw-bold">
+                                            <td class="font-monospace text-info fw-bold text-nowrap">
                                                 <?= htmlspecialchars($lic['license_key']) ?>
                                             </td>
                                             <td><strong><?= htmlspecialchars($lic['customer_name']) ?></strong></td>
@@ -337,34 +337,36 @@ if ($isAdmin) {
                                             <td><span
                                                     class="badge badge-<?= strtolower($lic['status']) ?>"><?= strtoupper($lic['status']) ?></span>
                                             </td>
-                                            <td><?= $lic['expiry_date'] ? date('d M Y', strtotime($lic['expiry_date'])) : '—' ?>
+                                            <td class="text-nowrap"><?= $lic['expiry_date'] ? date('d M Y', strtotime($lic['expiry_date'])) : '—' ?>
                                             </td>
                                             <td>
+                                                <div class="d-flex align-items-center gap-1 flex-nowrap">
                                                 <?php
                                                     $aiOn = !isset($lic['allow_ai_reply']) || (int)$lic['allow_ai_reply'] === 1;
                                                     $gmapOn = !isset($lic['allow_gmap']) || (int)$lic['allow_gmap'] === 1;
                                                 ?>
                                                 <button onclick="toggleFeature(<?= $lic['id'] ?>, 'allow_ai_reply', <?= $aiOn ? 0 : 1 ?>)"
-                                                    class="btn btn-sm mb-1 <?= $aiOn ? 'btn-success' : 'btn-outline-secondary' ?>" title="Toggle AI Auto-Reply">
-                                                    AI: <?= $aiOn ? 'ON' : 'OFF' ?>
+                                                    class="btn btn-sm py-0 px-2 <?= $aiOn ? 'btn-success' : 'btn-outline-secondary' ?>" title="Toggle AI Auto-Reply">
+                                                    AI <?= $aiOn ? 'ON' : 'OFF' ?>
                                                 </button>
                                                 <button onclick="toggleFeature(<?= $lic['id'] ?>, 'allow_gmap', <?= $gmapOn ? 0 : 1 ?>)"
-                                                    class="btn btn-sm mb-1 <?= $gmapOn ? 'btn-info text-dark' : 'btn-outline-secondary' ?>" title="Toggle Google Maps Extractor">
-                                                    GMaps: <?= $gmapOn ? 'ON' : 'OFF' ?>
+                                                    class="btn btn-sm py-0 px-2 <?= $gmapOn ? 'btn-info text-dark' : 'btn-outline-secondary' ?>" title="Toggle Google Maps Extractor">
+                                                    Maps <?= $gmapOn ? 'ON' : 'OFF' ?>
                                                 </button>
                                                 <button onclick='openEditModal(<?= (int)$lic["id"] ?>, <?= json_encode($lic["customer_name"] ?? "") ?>, <?= json_encode($lic["customer_phone"] ?? "") ?>, <?= json_encode($lic["customer_email"] ?? "") ?>, <?= json_encode($lic["expiry_date"] ? date("Y-m-d", strtotime($lic["expiry_date"])) : "") ?>, <?= json_encode($lic["notes"] ?? "") ?>)'
-                                                    class="btn btn-outline-primary btn-sm mb-1"><i class="bi bi-pencil"></i> Edit</button>
+                                                    class="btn btn-outline-primary btn-sm py-0 px-2" title="Edit Details"><i class="bi bi-pencil"></i></button>
                                                 <?php if ($lic['status'] === 'active' || $lic['status'] === 'approved'): ?>
                                                     <button onclick="deactivateKey(<?= $lic['id'] ?>)"
-                                                        class="btn btn-outline-warning btn-sm mb-1"><i
-                                                            class="bi bi-slash-circle"></i> Revoke</button>
+                                                        class="btn btn-outline-warning btn-sm py-0 px-2" title="Revoke License"><i
+                                                            class="bi bi-slash-circle"></i></button>
                                                 <?php endif; ?>
                                                 <form method="POST" action="api/delete_license.php" style="display:inline;"
                                                     onsubmit="return confirm('Critically delete this user software license?');">
                                                     <input type="hidden" name="license_id" value="<?= $lic['id'] ?>">
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm mb-1"><i
-                                                            class="bi bi-trash"></i> Delete User</button>
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete User"><i
+                                                            class="bi bi-trash"></i></button>
                                                 </form>
+                                                </div>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
