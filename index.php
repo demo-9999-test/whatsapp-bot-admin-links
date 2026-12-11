@@ -523,16 +523,34 @@ if ($isAdmin) {
                                     placeholder="e.g. Acme Corp (Used for tracking)" required>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER PHONE
-                                    (Optional)</label>
+                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER PHONE *</label>
                                 <input type="text" id="cust_phone" class="form-control bg-dark text-white"
-                                    placeholder="e.g. +1234567890">
+                                    placeholder="e.g. +919876543210" required>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER EMAIL
-                                    (Optional)</label>
+                                <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER EMAIL *</label>
                                 <input type="email" id="cust_email" class="form-control bg-dark text-white"
-                                    placeholder="e.g. contact@acme.com">
+                                    placeholder="e.g. contact@acme.com" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label text-secondary small fw-semibold mb-0">BUSINESS / COMPANY NAME *</label>
+                                <input type="text" id="cust_business" class="form-control bg-dark text-white"
+                                    placeholder="e.g. Konark Digital Solutions" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label text-secondary small fw-semibold mb-0">CITY / STATE *</label>
+                                <input type="text" id="cust_city" class="form-control bg-dark text-white"
+                                    placeholder="e.g. Jaipur, Rajasthan" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label text-secondary small fw-semibold mb-0">PLAN DURATION *</label>
+                                <select id="cust_plan" class="form-select bg-dark text-white" required>
+                                    <option value="1 Month">1 Month</option>
+                                    <option value="3 Months">3 Months</option>
+                                    <option value="6 Months">6 Months</option>
+                                    <option value="1 Year" selected>1 Year (Standard)</option>
+                                    <option value="Lifetime">Lifetime</option>
+                                </select>
                             </div>
                             <small class="text-secondary d-block mb-3">Upon submission, this request will be sent to the
                                 Super Admin for 1-Year license approval.</small>
