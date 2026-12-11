@@ -80,39 +80,67 @@ if ($isAdmin) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <style>
         body {
-            background-color: #0f172a;
-            color: #f8fafc;
-            font-family: 'Segoe UI', sans-serif;
+            background-color: #f3f6fc;
+            color: #0f172a;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
         }
 
         .navbar-dark-custom {
             <?php if ($isAdmin): ?>
-                background: linear-gradient(90deg, #b45309 0%, #d97706 100%);
-                border-bottom: 2px solid #fcd34d;
+                background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+                box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25);
             <?php else: ?>
-                background: #1e293b;
-                border-bottom: 1px solid #334155;
+                background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+                box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
             <?php endif; ?>
         }
 
         .card-custom {
-            background: #1e293b;
-            border: 1px solid #334155;
-            border-radius: 12px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
         }
 
-        .table-custom {
-            color: #f8fafc;
+        .table-custom, .table-dark {
+            --bs-table-bg: #ffffff;
+            --bs-table-color: #1e293b;
+            --bs-table-border-color: #e2e8f0;
+            --bs-table-hover-bg: #f8fafc;
+            color: #1e293b !important;
         }
 
-        .table-custom th {
-            background: #0f172a;
-            color: #94a3b8;
-            border-color: #334155;
+        .table-custom th, .table-dark th {
+            background: #f8fafc !important;
+            color: #64748b !important;
+            border-color: #e2e8f0 !important;
+            font-size: 0.75rem;
+            letter-spacing: 0.04em;
         }
 
-        .table-custom td {
-            border-color: #334155;
+        .table-custom td, .table-dark td {
+            border-color: #f1f5f9 !important;
+        }
+
+        .form-control.bg-dark {
+            background-color: #f8fafc !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+        }
+
+        .nav-tabs .nav-link {
+            color: #475569 !important;
+            background: #ffffff !important;
+            border-color: #e2e8f0 !important;
+            margin-right: 6px;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .nav-tabs .nav-link.active {
+            color: #4f46e5 !important;
+            font-weight: 600;
+            border-bottom-color: #ffffff !important;
+        }
             vertical-align: middle;
         }
 
