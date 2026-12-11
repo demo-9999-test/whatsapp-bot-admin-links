@@ -299,8 +299,9 @@ if ($isAdmin) {
                             <h5 class="fw-bold mb-0">Activation Keys Registry</h5>
                             <div class="d-flex gap-2">
                                 <button class="btn btn-success btn-sm" onclick="exportCSV('licensesTable', 'licenses_customers.csv')"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV</button>
-                            <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
-                                data-bs-target="#createKeyModal"><i class="bi bi-plus-lg me-1"></i> Generate Key</button>
+                                <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
+                                    data-bs-target="#createKeyModal"><i class="bi bi-plus-lg me-1"></i> Generate Key</button>
+                            </div>
                         </div>
                         <div class="table-responsive">
                             <table id="licensesTable" class="table table-custom table-hover align-middle">
