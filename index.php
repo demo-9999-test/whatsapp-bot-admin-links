@@ -95,6 +95,10 @@ if ($isAdmin) {
             <?php endif; ?>
         }
 
+        .card-custom, .card-custom .text-white {
+            color: #0f172a !important;
+        }
+
         .card-custom {
             background: #ffffff;
             border: 1px solid #e2e8f0;
