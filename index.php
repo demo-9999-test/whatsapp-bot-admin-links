@@ -293,6 +293,8 @@ if ($isAdmin) {
                     <div class="card-custom p-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h5 class="fw-bold mb-0">Activation Keys Registry</h5>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-success btn-sm" onclick="exportCSV('licensesTable', 'licenses_customers.csv')"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV</button>
                             <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
                                 data-bs-target="#createKeyModal"><i class="bi bi-plus-lg me-1"></i> Generate Key</button>
                         </div>
@@ -438,10 +440,10 @@ if ($isAdmin) {
                     <div class="card-custom p-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h5 class="fw-bold mb-0"><i class="bi bi-shield-exclamation me-2 text-warning"></i>Security & Activation Logs (Suspicious Activity Monitor)</h5>
-                            <span class="badge bg-secondary">Latest 100 Events</span>
+                            <div class="d-flex gap-2 align-items-center"><button class="btn btn-success btn-sm" onclick="exportCSV('logsTable', 'security_logs.csv')"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV</button><span class="badge bg-secondary">Latest 100 Events</span></div>
                         </div>
                         <div class="table-responsive">
-                            <table class="table table-dark table-hover align-middle">
+                            <table id="logsTable" class="table table-dark table-hover align-middle">
                                 <thead>
                                     <tr>
                                         <th>DATE & TIME</th>
@@ -759,8 +761,8 @@ if ($isAdmin) {
             }
         }
 
-        function exportCSV() {
-            const table = document.getElementById("numbersTable");
+        function exportCSV(tableId = "numbersTable", filename = "extracted_numbers.csv") {
+            const table = document.getElementById(tableId);
             if (!table) return;
             let csvContent = "\uFEFF";
             const rows = table.querySelectorAll("tr");
@@ -781,7 +783,7 @@ if ($isAdmin) {
             const link = document.createElement("a");
             const url = URL.createObjectURL(blob);
             link.setAttribute("href", url);
-            link.setAttribute("download", "extracted_numbers.csv");
+            link.setAttribute("download", filename);
             link.style.visibility = 'hidden';
             document.body.appendChild(link);
             link.click();
