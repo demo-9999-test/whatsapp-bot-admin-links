@@ -126,7 +126,7 @@ if ($isAdmin) {
             border-color: #f1f5f9 !important;
         }
 
-        .form-control.bg-dark {
+        .form-control.bg-dark, .form-select.bg-dark {
             background-color: #f8fafc !important;
             color: #0f172a !important;
             border-color: #cbd5e1 !important;
@@ -533,24 +533,51 @@ if ($isAdmin) {
                                     placeholder="e.g. contact@acme.com" required>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label text-secondary small fw-semibold mb-0">BUSINESS / COMPANY NAME *</label>
+                                <label class="form-label text-secondary small fw-semibold mb-0">BUSINESS / COMPANY NAME (Optional)</label>
                                 <input type="text" id="cust_business" class="form-control bg-dark text-white"
-                                    placeholder="e.g. Konark Digital Solutions" required>
+                                    placeholder="Leave blank if personal">
                             </div>
                             <div class="mb-3">
                                 <label class="form-label text-secondary small fw-semibold mb-0">CITY / STATE *</label>
                                 <input type="text" id="cust_city" class="form-control bg-dark text-white"
                                     placeholder="e.g. Jaipur, Rajasthan" required>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label text-secondary small fw-semibold mb-0">PLAN DURATION *</label>
-                                <select id="cust_plan" class="form-select bg-dark text-white" required>
-                                    <option value="1 Month">1 Month</option>
-                                    <option value="3 Months">3 Months</option>
-                                    <option value="6 Months">6 Months</option>
-                                    <option value="1 Year" selected>1 Year (Standard)</option>
-                                    <option value="Lifetime">Lifetime</option>
-                                </select>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label text-secondary small fw-semibold mb-0">PLAN DURATION *</label>
+                                    <select id="cust_plan" class="form-select bg-dark text-white" required>
+                                        <option value="1 Month">1 Month</option>
+                                        <option value="3 Months">3 Months</option>
+                                        <option value="6 Months">6 Months</option>
+                                        <option value="1 Year" selected>1 Year</option>
+                                        <option value="Lifetime">Lifetime</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label text-secondary small fw-semibold mb-0">API MODE *</label>
+                                    <select id="cust_api_mode" class="form-select bg-dark text-white" required>
+                                        <option value="Standard (Web)">Standard (Web)</option>
+                                        <option value="Official WhatsApp API">Official API</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label text-secondary small fw-semibold mb-0">AI AUTO-REPLY *</label>
+                                    <select id="cust_autoreply" class="form-select bg-dark text-white" required>
+                                        <option value="Yes">Yes</option>
+                                        <option value="No">No</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label text-secondary small fw-semibold mb-0">PURPOSE *</label>
+                                    <select id="cust_purpose" class="form-select bg-dark text-white" required>
+                                        <option value="Marketing">Marketing</option>
+                                        <option value="Customer Support">Support / AI</option>
+                                        <option value="Lead Generation">Lead Gen</option>
+                                        <option value="Personal">Personal</option>
+                                    </select>
+                                </div>
                             </div>
                             <small class="text-secondary d-block mb-3">Upon submission, this request will be sent to the
                                 Super Admin for 1-Year license approval.</small>
