@@ -303,11 +303,14 @@ if ($isAdmin) {
                                 data-bs-target="#createKeyModal"><i class="bi bi-plus-lg me-1"></i> Generate Key</button>
                         </div>
                         <div class="table-responsive">
-                            <table class="table table-custom table-hover align-middle">
+                            <table id="licensesTable" class="table table-custom table-hover align-middle">
                                 <thead>
                                     <tr>
                                         <th>LICENSE KEY</th>
                                         <th>CUSTOMER</th>
+                                        <th>PHONE</th>
+                                        <th>EMAIL</th>
+                                        <th>PLAN & DETAILS</th>
                                         <th>APPROVAL STATUS</th>
                                         <th>PLATFORM STATUS</th>
                                         <th>EXPIRY</th>
@@ -321,6 +324,9 @@ if ($isAdmin) {
                                                 <?= htmlspecialchars($lic['license_key']) ?>
                                             </td>
                                             <td><strong><?= htmlspecialchars($lic['customer_name']) ?></strong></td>
+                                            <td class="small"><?= htmlspecialchars($lic['customer_phone'] ?? '—') ?></td>
+                                            <td class="small"><?= htmlspecialchars($lic['customer_email'] ?? '—') ?></td>
+                                            <td class="small text-secondary"><?= htmlspecialchars($lic['notes'] ?? '—') ?></td>
                                             <td><span
                                                     class="badge badge-<?= strtolower($lic['approval_status']) ?>"><?= strtoupper($lic['approval_status']) ?></span>
                                             </td>
