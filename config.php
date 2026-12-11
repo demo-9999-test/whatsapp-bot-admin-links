@@ -28,11 +28,12 @@ if ($domain === 'localhost' || $domain === '127.0.0.1' || php_sapi_name() === 'c
     define('DB_PASS', 'Konark2025');
     define('SITE_URL', 'http://localhost:8000');
 } else {
-    // ─── Hostinger (Production) Configuration 
-    define('DB_HOST', 'localhost'); // Hostinger DBs usually reside on localhost internally
-    define('DB_NAME', 'YOUR_HOSTINGER_DB_NAME'); // Replace this later!
-    define('DB_USER', 'YOUR_HOSTINGER_DB_USER'); // Replace this later!
-    define('DB_PASS', 'YOUR_HOSTINGER_DB_PASSWORD'); // Replace this later!
+    // ─── Cloud / Render / Production Configuration (via Environment Variables)
+    define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
+    define('DB_PORT', getenv('DB_PORT') ?: '3306');
+    define('DB_NAME', getenv('DB_NAME') ?: 'YOUR_HOSTINGER_DB_NAME');
+    define('DB_USER', getenv('DB_USER') ?: 'YOUR_HOSTINGER_DB_USER');
+    define('DB_PASS', getenv('DB_PASS') ?: 'YOUR_HOSTINGER_DB_PASSWORD');
     // Dynamically derive the directory path if nestled in a folder
     $dir = dirname($_SERVER['SCRIPT_NAME']);
     $dir = ($dir === '/' || $dir === '\\') ? '' : $dir;
