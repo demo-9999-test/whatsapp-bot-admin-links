@@ -55,8 +55,19 @@ $approval_status = $is_admin ? 'approved' : 'pending';
 $status          = $is_admin ? 'approved' : 'pending';
 $approved_at     = $is_admin ? date('Y-m-d H:i:s') : null;
 $approved_by_id  = $is_admin ? $user['id'] : null;
-// Expiry date set to 1 year from approval if auto-approved
-$expiry_date     = $is_admin ? date('Y-m-d H:i:s', strtotime('+1 year')) : null;
+$plan_months = max(1, min(60, intval($data['plan_months'] ?? 12)));
+$business_name = trim((string)($data['business_name'] ?? ''));
+$city_state    = trim((string)($data['city_state'] ?? ''));
+$api_type      = trim((string)($data['api_type'] ?? 'Unofficial (Web)'));
+$auto_reply    = trim((string)($data['auto_reply'] ?? 'Yes'));
+$purpose       = trim((string)($data['purpose'] ?? 'Marketing'));
+
+$notesParts = ["Plan: {$plan_months} Month(s)", "API: {$api_type}", "AutoReply: {$auto_reply}", "Purpose: {$purpose}"];
+if ($business_name !== '') $notesParts[] = "Biz: {$business_name}";
+if ($city_state !== '')    $notesParts[] = "City: {$city_state}";
+$notes = implode(' | ', $notesParts);
+
+$expiry_date     = $is_admin ? date('Y-m-d H:i:s', strtotime("+{$plan_months} months")) : null;
 
 $stmt = $db->prepare("INSERT INTO licenses 
     (license_key, customer_name, customer_email, customer_phone, generated_by_id, generated_by_type, approval_status, approved_at, approved_by_id, status, expiry_date, notes) 
@@ -79,7 +90,7 @@ $stmt->execute([
 
 echo json_encode([
     'success'         => true,
-    'message'         => $is_admin ? 'License key generated and approved for 1 year!' : 'License key submitted for Admin approval.',
+    'message'         => $is_admin ? "License key generated and approved for {$plan_months} month(s)!" : 'License key submitted for Admin approval.',
     'license_key'     => $license_key,
     'approval_status' => $approval_status,
     'status'          => $status
