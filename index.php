@@ -340,6 +340,20 @@ if ($isAdmin) {
                                             <td><?= $lic['expiry_date'] ? date('d M Y', strtotime($lic['expiry_date'])) : '—' ?>
                                             </td>
                                             <td>
+                                                <?php
+                                                    $aiOn = !isset($lic['allow_ai_reply']) || (int)$lic['allow_ai_reply'] === 1;
+                                                    $gmapOn = !isset($lic['allow_gmap']) || (int)$lic['allow_gmap'] === 1;
+                                                ?>
+                                                <button onclick="toggleFeature(<?= $lic['id'] ?>, 'allow_ai_reply', <?= $aiOn ? 0 : 1 ?>)"
+                                                    class="btn btn-sm mb-1 <?= $aiOn ? 'btn-success' : 'btn-outline-secondary' ?>" title="Toggle AI Auto-Reply">
+                                                    AI: <?= $aiOn ? 'ON' : 'OFF' ?>
+                                                </button>
+                                                <button onclick="toggleFeature(<?= $lic['id'] ?>, 'allow_gmap', <?= $gmapOn ? 0 : 1 ?>)"
+                                                    class="btn btn-sm mb-1 <?= $gmapOn ? 'btn-info text-dark' : 'btn-outline-secondary' ?>" title="Toggle Google Maps Extractor">
+                                                    GMaps: <?= $gmapOn ? 'ON' : 'OFF' ?>
+                                                </button>
+                                                <button onclick='openEditModal(<?= (int)$lic["id"] ?>, <?= json_encode($lic["customer_name"] ?? "") ?>, <?= json_encode($lic["customer_phone"] ?? "") ?>, <?= json_encode($lic["customer_email"] ?? "") ?>, <?= json_encode($lic["expiry_date"] ? date("Y-m-d", strtotime($lic["expiry_date"])) : "") ?>, <?= json_encode($lic["notes"] ?? "") ?>)'
+                                                    class="btn btn-outline-primary btn-sm mb-1"><i class="bi bi-pencil"></i> Edit</button>
                                                 <?php if ($lic['status'] === 'active' || $lic['status'] === 'approved'): ?>
                                                     <button onclick="deactivateKey(<?= $lic['id'] ?>)"
                                                         class="btn btn-outline-warning btn-sm mb-1"><i
@@ -704,6 +718,33 @@ if ($isAdmin) {
             </div>
         </div>
 
+        <div class="modal fade" id="editLicenseModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content bg-dark text-white border-secondary">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title">Edit License Details</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="edit_lic_id">
+                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER NAME *</label>
+                        <input type="text" id="edit_cname" class="form-control bg-dark text-white mb-2" required>
+                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER PHONE</label>
+                        <input type="text" id="edit_cphone" class="form-control bg-dark text-white mb-2">
+                        <label class="form-label text-secondary small fw-semibold mb-0">CUSTOMER EMAIL</label>
+                        <input type="email" id="edit_cemail" class="form-control bg-dark text-white mb-2">
+                        <label class="form-label text-secondary small fw-semibold mb-0">EXPIRY DATE</label>
+                        <input type="date" id="edit_expiry" class="form-control bg-dark text-white mb-2">
+                        <label class="form-label text-secondary small fw-semibold mb-0">PLAN & NOTES</label>
+                        <input type="text" id="edit_notes" class="form-control bg-dark text-white mb-2">
+                    </div>
+                    <div class="modal-footer border-secondary">
+                        <button type="button" onclick="saveLicenseEdit()" class="btn btn-primary">Save Changes</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="modal fade" id="createGenModal" tabindex="-1">
             <div class="modal-dialog">
                 <div class="modal-content bg-dark text-white border-secondary">
@@ -935,6 +976,42 @@ if ($isAdmin) {
                     notes: notes
                 })
             }).then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+        }
+        function toggleFeature(licenseId, feature, enabled) {
+            fetch('api/toggle_feature.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ license_id: licenseId, feature: feature, enabled: enabled })
+            }).then(res => res.json()).then(data => {
+                if (data.success) location.reload();
+                else alert(data.message || 'Failed to update feature.');
+            });
+        }
+        function openEditModal(id, name, phone, email, expiry, notes) {
+            document.getElementById('edit_lic_id').value = id;
+            document.getElementById('edit_cname').value = name;
+            document.getElementById('edit_cphone').value = phone;
+            document.getElementById('edit_cemail').value = email;
+            document.getElementById('edit_expiry').value = expiry;
+            document.getElementById('edit_notes').value = notes;
+            new bootstrap.Modal(document.getElementById('editLicenseModal')).show();
+        }
+        function saveLicenseEdit() {
+            fetch('api/update_license.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    license_id: document.getElementById('edit_lic_id').value,
+                    customer_name: document.getElementById('edit_cname').value.trim(),
+                    customer_phone: document.getElementById('edit_cphone').value.trim(),
+                    customer_email: document.getElementById('edit_cemail').value.trim(),
+                    expiry_date: document.getElementById('edit_expiry').value,
+                    notes: document.getElementById('edit_notes').value.trim()
+                })
+            }).then(res => res.json()).then(data => {
+                alert(data.message);
+                if (data.success) location.reload();
+            });
         }
         function filterLicenses() {
             const q = document.getElementById('licenseSearch').value.toLowerCase();
