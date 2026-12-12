@@ -27,6 +27,19 @@ $db = getDB();
 // Ensure columns exist
 try { $db->exec("ALTER TABLE licenses ADD COLUMN allow_ai_reply TINYINT(1) NOT NULL DEFAULT 1"); } catch (Exception $e) {}
 try { $db->exec("ALTER TABLE licenses ADD COLUMN allow_gmap TINYINT(1) NOT NULL DEFAULT 1"); } catch (Exception $e) {}
+try { $db->exec("ALTER TABLE licenses ADD COLUMN allow_official_api TINYINT(1) NOT NULL DEFAULT 0"); } catch (Exception $e) {}
+
+if (isset($data['save_api_keys'])) {
+    foreach (['ai_api_key', 'meta_phone_id', 'meta_access_token'] as $k) {
+        if (isset($data[$k])) {
+            $val = trim((string)$data[$k]);
+            $stmt = $db->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+            $stmt->execute([$k, $val]);
+        }
+    }
+    echo json_encode(['success' => true, 'message' => 'API Keys saved successfully!']);
+    exit;
+}
 
 if (isset($data['ai_api_key'])) {
     $key = trim((string)$data['ai_api_key']);
@@ -40,7 +53,7 @@ $license_id = intval($data['license_id'] ?? 0);
 $feature    = $data['feature'] ?? '';
 $enabled    = isset($data['enabled']) ? (int)$data['enabled'] : 0;
 
-if (!$license_id || !in_array($feature, ['allow_ai_reply', 'allow_gmap'], true)) {
+if (!$license_id || !in_array($feature, ['allow_ai_reply', 'allow_gmap', 'allow_official_api'], true)) {
     echo json_encode(['success' => false, 'message' => 'Invalid license ID or feature.']);
     exit;
 }

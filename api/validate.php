@@ -61,28 +61,40 @@ if (!empty($lic['machine_id']) && !empty($machineId) && $lic['machine_id'] !== $
 }
 
 $daysLeft = $expiry ? max(0, $now->diff($expiry)->days) : 365;
-$allowAiReply = isset($lic['allow_ai_reply']) ? (int)$lic['allow_ai_reply'] : 1;
-$allowGmap    = isset($lic['allow_gmap']) ? (int)$lic['allow_gmap'] : 1;
+$allowAiReply     = isset($lic['allow_ai_reply']) ? (int)$lic['allow_ai_reply'] : 1;
+$allowGmap        = isset($lic['allow_gmap']) ? (int)$lic['allow_gmap'] : 1;
+$allowOfficialApi = isset($lic['allow_official_api']) ? (int)$lic['allow_official_api'] : 0;
 
 $aiApiKey = '';
-if ($allowAiReply === 1) {
-    try {
+$metaPhoneId = '';
+$metaAccessToken = '';
+try {
+    if ($allowAiReply === 1) {
         $stmtKey = $db->prepare("SELECT setting_value FROM settings WHERE setting_key='ai_api_key' LIMIT 1");
         $stmtKey->execute();
         $aiApiKey = (string)($stmtKey->fetchColumn() ?: '');
-    } catch (Exception $e) {
-        $aiApiKey = '';
     }
-}
+    if ($allowOfficialApi === 1) {
+        $stmtP = $db->prepare("SELECT setting_value FROM settings WHERE setting_key='meta_phone_id' LIMIT 1");
+        $stmtP->execute();
+        $metaPhoneId = (string)($stmtP->fetchColumn() ?: '');
+        $stmtT = $db->prepare("SELECT setting_value FROM settings WHERE setting_key='meta_access_token' LIMIT 1");
+        $stmtT->execute();
+        $metaAccessToken = (string)($stmtT->fetchColumn() ?: '');
+    }
+} catch (Exception $e) {}
 
 echo json_encode([
-    'valid'          => true,
-    'success'        => true,
-    'status'         => 'Registered Status (Active)',
-    'customer_name'  => $lic['customer_name'],
-    'expiry_date'    => $lic['expiry_date'],
-    'days_left'      => $daysLeft,
-    'allow_ai_reply' => $allowAiReply === 1,
-    'allow_gmap'     => $allowGmap === 1,
-    'ai_api_key'     => $aiApiKey
+    'valid'              => true,
+    'success'            => true,
+    'status'             => 'Registered Status (Active)',
+    'customer_name'      => $lic['customer_name'],
+    'expiry_date'        => $lic['expiry_date'],
+    'days_left'          => $daysLeft,
+    'allow_ai_reply'     => $allowAiReply === 1,
+    'allow_gmap'         => $allowGmap === 1,
+    'allow_official_api' => $allowOfficialApi === 1,
+    'ai_api_key'         => $aiApiKey,
+    'meta_phone_id'      => $metaPhoneId,
+    'meta_access_token'  => $metaAccessToken
 ]);

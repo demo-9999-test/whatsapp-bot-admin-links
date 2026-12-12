@@ -344,6 +344,7 @@ if ($isAdmin) {
                                                 <?php
                                                     $aiOn = !isset($lic['allow_ai_reply']) || (int)$lic['allow_ai_reply'] === 1;
                                                     $gmapOn = !isset($lic['allow_gmap']) || (int)$lic['allow_gmap'] === 1;
+                                                    $apiOn = isset($lic['allow_official_api']) && (int)$lic['allow_official_api'] === 1;
                                                 ?>
                                                 <button onclick="toggleFeature(<?= $lic['id'] ?>, 'allow_ai_reply', <?= $aiOn ? 0 : 1 ?>)"
                                                     class="btn btn-sm py-0 px-2 <?= $aiOn ? 'btn-success' : 'btn-outline-secondary' ?>" title="Toggle AI Auto-Reply">
@@ -352,6 +353,10 @@ if ($isAdmin) {
                                                 <button onclick="toggleFeature(<?= $lic['id'] ?>, 'allow_gmap', <?= $gmapOn ? 0 : 1 ?>)"
                                                     class="btn btn-sm py-0 px-2 <?= $gmapOn ? 'btn-info text-dark' : 'btn-outline-secondary' ?>" title="Toggle Google Maps Extractor">
                                                     Maps <?= $gmapOn ? 'ON' : 'OFF' ?>
+                                                </button>
+                                                <button onclick="toggleFeature(<?= $lic['id'] ?>, 'allow_official_api', <?= $apiOn ? 0 : 1 ?>)"
+                                                    class="btn btn-sm py-0 px-2 <?= $apiOn ? 'btn-warning text-dark' : 'btn-outline-secondary' ?>" title="Toggle Official Meta WhatsApp API">
+                                                    API <?= $apiOn ? 'ON' : 'OFF' ?>
                                                 </button>
                                                 <button onclick='openEditModal(<?= (int)$lic["id"] ?>, <?= json_encode($lic["customer_name"] ?? "") ?>, <?= json_encode($lic["customer_phone"] ?? "") ?>, <?= json_encode($lic["customer_email"] ?? "") ?>, <?= json_encode($lic["expiry_date"] ? date("Y-m-d", strtotime($lic["expiry_date"])) : "") ?>, <?= json_encode($lic["notes"] ?? "") ?>)'
                                                     class="btn btn-outline-primary btn-sm py-0 px-2" title="Edit Details"><i class="bi bi-pencil"></i></button>
@@ -517,6 +522,28 @@ if ($isAdmin) {
 
                 <div class="tab-pane fade" id="settingsTab">
                     <div class="card-custom p-4">
+                        <hr class="my-4 border-secondary">
+                        <h5 class="fw-bold mb-3"><i class="bi bi-key me-2 text-warning"></i>Owner API Keys (AI & Official Meta Cloud API)</h5>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-12">
+                                <label class="form-label text-secondary small fw-semibold mb-0">AI AUTO-REPLY API KEY (Gemini / OpenAI / Groq)</label>
+                                <input type="text" id="owner_ai_key" class="form-control bg-dark text-white border-secondary" placeholder="Paste your AI API key here (only this key will work in client app)">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small fw-semibold mb-0">META WHATSAPP PHONE NUMBER ID</label>
+                                <input type="text" id="owner_meta_phone_id" class="form-control bg-dark text-white border-secondary" placeholder="e.g. 123456789012345">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small fw-semibold mb-0">META PERMANENT ACCESS TOKEN</label>
+                                <input type="password" id="owner_meta_token" class="form-control bg-dark text-white border-secondary" placeholder="EAAG...">
+                            </div>
+                            <div class="col-12">
+                                <button type="button" onclick="saveOwnerApiKeys()" class="btn btn-warning text-dark fw-semibold btn-sm">
+                                    <i class="bi bi-shield-lock me-1"></i>Save Owner API Keys
+                                </button>
+                            </div>
+                        </div>
+
                         <h5 class="fw-bold mb-3"><i class="bi bi-google me-2 text-danger"></i>Google Sheets Integration</h5>
                         <form method="POST">
                             <div class="mb-3">
@@ -978,6 +1005,18 @@ if ($isAdmin) {
                     notes: notes
                 })
             }).then(res => res.json()).then(data => { alert(data.message); location.reload(); });
+        }
+        function saveOwnerApiKeys() {
+            fetch('api/toggle_feature.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    save_api_keys: true,
+                    ai_api_key: document.getElementById('owner_ai_key').value.trim(),
+                    meta_phone_id: document.getElementById('owner_meta_phone_id').value.trim(),
+                    meta_access_token: document.getElementById('owner_meta_token').value.trim()
+                })
+            }).then(res => res.json()).then(data => alert(data.message || 'Saved!'));
         }
         function toggleFeature(licenseId, feature, enabled) {
             fetch('api/toggle_feature.php', {
